@@ -250,7 +250,7 @@ class DivingFishProvider(ISongProvider, IPlayerProvider, IScoreProvider, IScoreU
         if error == "invalid_request":
             if "retired" in description or "qq:" in description:
                 raise InvalidPlayerIdentifierError(
-                    f"{description} The subject=qq: form was retired on 2026-10-01, use ref: or sub: instead."
+                    f"{description} The subject=qq: form was retired on 2027-01-01, use ref: or sub: instead."
                 )
             raise InvalidPlayerIdentifierError(description or "The OAuth subject is missing or malformed.")
         if resp.status_code == 401:
