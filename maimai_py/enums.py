@@ -70,7 +70,7 @@ class Genre(Enum):
 all_versions = list(Version.__members__.values())
 """@private"""
 
-current_version = Version.MAIMAI_DX_PRISM_PLUS
+current_version = Version.MAIMAI_DX_CIRCLE
 """@private"""
 
 current_version_jp = Version.MAIMAI_DX_MAGICAL
@@ -103,7 +103,7 @@ plate_to_version: dict[str, Version] = {
     "镜": Version.MAIMAI_DX_PRISM,
     "彩": Version.MAIMAI_DX_PRISM_PLUS,
     "丸": Version.MAIMAI_DX_CIRCLE,
-    "回": Version.MAIMAI_DX_CIRCLE_PLUS,
+    "回": Version.MAIMAI_DX_CIRCLE,
     "未": Version.MAIMAI_DX_FUTURE,
 }
 """@private"""
@@ -163,6 +163,7 @@ divingfish_to_version: dict[str, Version] = {
     "maimai でらっくす PRiSM": Version.MAIMAI_DX_PRISM,
     "maimai でらっくす PRiSM PLUS": Version.MAIMAI_DX_PRISM_PLUS,
     "maimai でらっくす CiRCLE": Version.MAIMAI_DX_CIRCLE,
+    "maimai でらっくす CiRCLE PLUS": Version.MAIMAI_DX_CIRCLE,
 }
 """@private"""
 
