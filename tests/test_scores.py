@@ -1,12 +1,70 @@
+import dataclasses
+
 import httpcore
 import pytest
 
 from maimai_py.enums import FCType, FSType, LevelIndex, RateType, SongType, Version
 from maimai_py.exceptions import InvalidPlayerIdentifierError, TitleServerBlockedError, TitleServerNetworkError
 from maimai_py.maimai import MaimaiClient
-from maimai_py.models import PlayerIdentifier, Score
+from maimai_py.models import PlayerIdentifier, Score, ScoreExtend
 from maimai_py.providers import ArcadeProvider, DivingFishProvider, LXNSProvider
 from maimai_py.utils.page_parser import wmdx_html2record, wmdx_html2score
+
+
+@pytest.mark.asyncio
+async def test_b50_split_uses_previous_nominal_version(monkeypatch):
+    """国服 2027 的 B15 包含 2026，而不是要求版本 ≥ CiRCLE 26000。"""
+    from maimai_py.maimai import MaimaiScores
+
+    versions = {1: 25000, 2: 25500, 3: 26000}
+
+    class FakeCache:
+        async def get(self, _key, namespace):
+            assert namespace == "songs"
+            return {f"{song_id} {SongType.DX} {LevelIndex.MASTER}": version for song_id, version in versions.items()}
+
+    class FakeClient:
+        _cache = FakeCache()
+
+        async def songs(self):
+            return None
+
+    scores = [
+        Score(
+            id=song_id,
+            level="13",
+            level_index=LevelIndex.MASTER,
+            achievements=100.0,
+            fc=None,
+            fs=None,
+            dx_score=2000,
+            dx_rating=dx_rating,
+            play_count=None,
+            play_time=None,
+            rate=RateType.SSS,
+            type=SongType.DX,
+        )
+        for song_id, dx_rating in ((1, 100), (2, 250), (3, 300))
+    ]
+
+    async def fake_extended(input_scores, _songs):
+        return [
+            ScoreExtend(
+                **dataclasses.asdict(score),
+                title=f"s{score.id}",
+                level_value=13.0,
+                level_dx_score=3000,
+                dx_star=None,
+                version=versions[score.id],
+            )
+            for score in input_scores
+        ]
+
+    monkeypatch.setattr(MaimaiScores, "_get_extended", fake_extended)
+    bests = await MaimaiScores(FakeClient()).configure(scores, b50_only=True)
+
+    assert [score.version for score in bests.scores_b35] == [25000]
+    assert [score.version for score in bests.scores_b15] == [26000, 25500]
 
 
 @pytest.mark.asyncio(scope="session")
