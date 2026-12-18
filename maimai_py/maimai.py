@@ -586,6 +586,8 @@ class MaimaiScores:
         """
         maimai_songs = await self._client.songs()  # Ensure songs are configured.
         song_diff_versions: dict[str, int] = await self._client._cache.get("versions", namespace="songs") or {}
+        current_index = all_versions.index(current_version)
+        previous_version = all_versions[current_index - 1]
         self.scores, self.scores_b35, self.scores_b15 = [], [], []
 
         # Remove duplicates from scores based on id, type and level_index.
@@ -602,7 +604,7 @@ class MaimaiScores:
                 # Find the version of the song, and decide whether it is b35 or b15.
                 diff_key = f"{score.id} {score.type} {score.level_index}"
                 if score_version := song_diff_versions.get(diff_key, None):
-                    (self.scores_b15 if score_version >= current_version.value else self.scores_b35).append(score)
+                    (self.scores_b15 if score_version >= previous_version.value else self.scores_b35).append(score)
 
         # Sort scores by dx_rating, dx_score and achievements, and limit the number of scores.
         self.scores_b35.sort(
