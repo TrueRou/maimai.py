@@ -429,12 +429,15 @@ class DivingFishProvider(ISongProvider, IPlayerProvider, IScoreProvider, IScoreU
             self._check_response_player(resp2)
 
     @retry(stop=stop_after_attempt(3), retry=retry_if_exception_type(RequestError), reraise=True)
-    async def get_curves(self, client: "MaimaiClient") -> dict[tuple[int, SongType], list[CurveObject]]:
+    async def get_curves(
+        self, client: "MaimaiClient"
+    ) -> dict[tuple[int, SongType], list[Optional[CurveObject]]]:
         resp = await client._client.get(self.base_url + "chart_stats")
         resp.raise_for_status()
+        # chart_stats is difficulty-slot aligned; keep empty slots so missing data cannot shift later curves.
         return {
             (int(idx) % 10000, SongType._from_id(int(idx))): (
-                [self._deser_curve(chart) for chart in charts if chart != {}]
+                [None if chart == {} else self._deser_curve(chart) for chart in charts]
             )
             for idx, charts in (resp.json())["charts"].items()
         }

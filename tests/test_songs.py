@@ -1,8 +1,10 @@
 import pytest
 
-from maimai_py.enums import FCType, RateType, SongType
-from maimai_py.maimai import MaimaiClient
+from maimai_py.enums import FCType, Genre, LevelIndex, RateType, SongType
+from maimai_py.maimai import MaimaiClient, MaimaiClientMultithreading
+from maimai_py.models import Song, SongDifficulties, SongDifficulty
 from maimai_py.providers import DivingFishProvider, LXNSProvider
+from maimai_py.providers.base import ISongProvider
 
 
 @pytest.mark.asyncio(scope="session")
@@ -88,7 +90,7 @@ def test_deser_curve_legacy_dist():
     }
 
 
-async def test_get_curves_maps_ids_and_filters_empty():
+async def test_get_curves_maps_ids_and_preserves_empty_slots():
     class _FakeResp:
         def raise_for_status(self):
             pass
@@ -96,8 +98,10 @@ async def test_get_curves_maps_ids_and_filters_empty():
         def json(self):
             return {
                 "charts": {
-                    "8": [_chart_entry(), _chart_entry(), _chart_entry(), _chart_entry(), {}],  # a SD song
-                    "10999": [_chart_entry(), {}],  # a DX song, mapped to (999, DX)
+                    # Four populated slots plus an empty Re:MASTER slot.
+                    "8": [_chart_entry(), _chart_entry(), _chart_entry(), _chart_entry(), {}],
+                    # Empty BASIC slot, then populated ADVANCED slot; DX id maps to (999, DX).
+                    "10999": [{}, _chart_entry(fit_diff=8.884), {}],
                 }
             }
 
@@ -111,8 +115,98 @@ async def test_get_curves_maps_ids_and_filters_empty():
 
     curves = await DivingFishProvider().get_curves(_FakeClient())  # type: ignore[arg-type]
     assert set(curves) == {(8, SongType.STANDARD), (999, SongType.DX)}
-    assert len(curves[(8, SongType.STANDARD)]) == 4  # trailing {} placeholders are dropped
-    assert len(curves[(999, SongType.DX)]) == 1
+    assert len(curves[(8, SongType.STANDARD)]) == 5
+    assert curves[(8, SongType.STANDARD)][-1] is None
+    assert len(curves[(999, SongType.DX)]) == 3
+    assert curves[(999, SongType.DX)][0] is None
+    assert curves[(999, SongType.DX)][1] is not None
+    assert curves[(999, SongType.DX)][1].fit_level_value == pytest.approx(8.884)
+    assert curves[(999, SongType.DX)][2] is None
+
+
+async def test_curve_slots_align_with_difficulties(monkeypatch):
+    song = Song(
+        id=1900,
+        title="Dazzle hop",
+        artist="",
+        genre=Genre.maimai,
+        bpm=0,
+        map=None,
+        version=26000,
+        rights=None,
+        aliases=None,
+        disabled=False,
+        difficulties=SongDifficulties(
+            standard=[],
+            dx=[
+                SongDifficulty(
+                    type=SongType.DX,
+                    level="6",
+                    level_value=6.0,
+                    level_index=level_index,
+                    note_designer="-",
+                    version=26000,
+                    tap_num=0,
+                    hold_num=0,
+                    slide_num=0,
+                    touch_num=0,
+                    break_num=0,
+                    curve=None,
+                )
+                for level_index in (
+                    LevelIndex.BASIC,
+                    LevelIndex.ADVANCED,
+                    LevelIndex.EXPERT,
+                    LevelIndex.MASTER,
+                )
+            ],
+            utage=[],
+        ),
+    )
+
+    class _SongProvider(ISongProvider):
+        def _hash(self):
+            return "curve-slot-test"
+
+        async def get_songs(self, client):
+            return [song]
+
+    class _FakeResp:
+        def raise_for_status(self):
+            pass
+
+        def json(self):
+            return {
+                "charts": {
+                    "11900": [
+                        {},
+                        _chart_entry(fit_diff=8.884),
+                        _chart_entry(fit_diff=12.755),
+                        _chart_entry(fit_diff=14.034),
+                        {},
+                    ]
+                }
+            }
+
+    async def fake_get(url):
+        assert url.endswith("chart_stats")
+        return _FakeResp()
+
+    client = MaimaiClientMultithreading()
+    monkeypatch.setattr(client._client, "get", fake_get)
+    songs = await client.songs(
+        provider=_SongProvider(),
+        alias_provider=None,
+        curve_provider=DivingFishProvider(),
+    )
+    got = (await songs.get_all())[0]
+    await client._client.aclose()
+    assert [diff.curve.fit_level_value if diff.curve is not None else None for diff in got.difficulties.dx] == [
+        None,
+        8.884,
+        12.755,
+        14.034,
+    ]
 
 
 async def test_get_curves_uses_overridden_deser():
@@ -138,7 +232,9 @@ async def test_get_curves_uses_overridden_deser():
         _client = _FakeHttp()
 
     curves = await _CustomProvider().get_curves(_FakeClient())  # type: ignore[arg-type]
-    assert curves[(8, SongType.STANDARD)][0].sample_size == 5263  # the override takes effect
+    curve = curves[(8, SongType.STANDARD)][0]
+    assert curve is not None
+    assert curve.sample_size == 5263  # the override takes effect
 
 
 if __name__ == "__main__":

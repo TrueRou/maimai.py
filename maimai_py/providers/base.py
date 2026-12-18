@@ -90,7 +90,9 @@ class ICurveProvider(IProvider):
     """
 
     @abstractmethod
-    async def get_curves(self, client: "MaimaiClient") -> dict[tuple[int, SongType], list[CurveObject]]:
+    async def get_curves(
+        self, client: "MaimaiClient"
+    ) -> dict[tuple[int, SongType], list[Optional[CurveObject]]]:
         """@private"""
         raise NotImplementedError()
 
