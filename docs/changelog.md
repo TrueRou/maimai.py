@@ -1,5 +1,14 @@
 # 更新日志
 
+## 1.7.0 (2026-12-19)
+
+Features:
+  - 适配国服舞萌DX2027合并版本与“回”牌映射 -> [#68](https://github.com/TrueRou/maimai.py/pull/68)
+Bugfixes:
+  - 修复国服2027与日服CiRCLE的B15版本下界 -> [#69](https://github.com/TrueRou/maimai.py/issues/69)
+  - 修复水鱼 chart_stats 曲线空槽位导致拟合数据错位 -> [#70](https://github.com/TrueRou/maimai.py/issues/70)
+  - circle（舞萌2027）后的ap额外加分 -> [#71](https://github.com/TrueRou/maimai.py/issues/71)
+
 ## 1.6.1 (2026-11-01)
 
 Bugfixes:
