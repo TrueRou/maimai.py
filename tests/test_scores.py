@@ -7,8 +7,8 @@ from maimai_py.enums import FCType, FSType, LevelIndex, RateType, SongType, Vers
 from maimai_py.exceptions import InvalidPlayerIdentifierError, TitleServerBlockedError, TitleServerNetworkError
 from maimai_py.maimai import MaimaiClient
 from maimai_py.models import PlayerIdentifier, Score, ScoreExtend
-from maimai_py.providers import ArcadeProvider, DivingFishProvider, LXNSProvider
-from maimai_py.utils.page_parser import wmdx_html2record, wmdx_html2score
+from maimai_py.providers import ArcadeProvider, DivingFishProvider, LXNSProvider, WechatProvider
+from maimai_py.utils.page_parser import HTMLScore, wmdx_html2record, wmdx_html2score
 
 
 @pytest.mark.asyncio
@@ -189,6 +189,44 @@ async def test_scores_wechat():
         assert score7.achievements == 99.3390 and score7.fc == "" and score7.fs == "sync" and score7.rate == "ss"
         score8 = next(s for s in html_scores if s.title == "ロストワンの号哭")
         assert score8.achievements == 90.4090 and score8.fc == "" and score8.fs == "sync" and score8.rate == "aa"
+
+
+@pytest.mark.asyncio(scope="session")
+async def test_wechat_score_rating_includes_ap_bonus():
+    class Difficulty:
+        level = "14"
+        level_value = 14.0
+
+    class Difficulties:
+        dx = (object(),)
+        standard = ()
+
+    class Song:
+        id = 1
+        difficulties = Difficulties()
+
+        def get_difficulty(self, song_type, level_index):
+            return Difficulty()
+
+    class Songs:
+        async def by_title(self, title):
+            return Song()
+
+    html_score = HTMLScore(
+        title="test",
+        level="14",
+        level_index=3,
+        type="DX",
+        achievements=100.5,
+        dx_score=1000,
+        play_time=None,
+        rate="sssp",
+        fc="ap",
+        fs="",
+        ds=0,
+    )
+    score = await WechatProvider._deser_score(html_score, Songs())
+    assert score is not None and score.fc == FCType.AP and score.dx_rating == 316
 
 
 @pytest.mark.asyncio(scope="session")
