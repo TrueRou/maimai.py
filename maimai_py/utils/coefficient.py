@@ -1,6 +1,10 @@
 # MIT license
 # Reference: https://github.com/Diving-Fish/maimaidx-prober
 
+from typing import Optional
+
+from maimai_py.enums import FCType
+
 SCORE_COEFFICIENT_TABLE = [
     [0, 0, "d"],
     [10, 1.6, "d"],
@@ -29,7 +33,8 @@ SCORE_COEFFICIENT_TABLE = [
 
 
 class ScoreCoefficient:
-    def __init__(self, achievements):
+    def __init__(self, achievements, fc: Optional[FCType] = None):
+        self.fc = fc
         for i in range(len(SCORE_COEFFICIENT_TABLE)):
             if i == len(SCORE_COEFFICIENT_TABLE) - 1 or achievements < SCORE_COEFFICIENT_TABLE[i + 1][0]:
                 self.r = SCORE_COEFFICIENT_TABLE[i][2]
@@ -39,4 +44,7 @@ class ScoreCoefficient:
                 return
 
     def ra(self, ds):
-        return int(self.c * ds * min(100.5, self.a) / 100)
+        rating = int(self.c * ds * min(100.5, self.a) / 100)
+        if self.r == "sssp" and self.fc in (FCType.AP, FCType.APP):
+            rating += 1
+        return rating

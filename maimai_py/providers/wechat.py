@@ -52,13 +52,14 @@ class WechatProvider(IScoreProvider, IPlayerProvider, IPlayerIdentifierProvider,
             )
             level_index = LevelIndex(score.level_index)
             if diff := song.get_difficulty(song_type, level_index):
-                rating = ScoreCoefficient(score.achievements).ra(diff.level_value)
+                fc = FCType[score.fc.upper()] if score.fc else None
+                rating = ScoreCoefficient(score.achievements, fc).ra(diff.level_value)
                 return Score(
                     id=song.id,
                     level=diff.level,
                     level_index=level_index,
                     achievements=score.achievements,
-                    fc=FCType[score.fc.upper()] if score.fc else None,
+                    fc=fc,
                     fs=FSType[score.fs.upper().replace("FDX", "FSD")] if score.fs else None,
                     dx_score=score.dx_score,
                     dx_rating=rating,
